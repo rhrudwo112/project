@@ -1,0 +1,103 @@
+services:
+  # ===== Backend API =====
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: timeseries-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/.env
+    environment:
+      # ChromaDB 로컬 설정
+      - CHROMADB_MODE=persistent
+      - CHROMADB_LOCAL_PATH=/app/data/chromadb
+
+      # 기타 설정
+      - ENVIRONMENT=development
+      - LOG_LEVEL=INFO
+
+    depends_on:
+      - chromadb
+    volumes:
+      - ./backend:/app
+      - moment_weights:/app/moment/weights
+      - finetuned_models:/app/models/finetuned
+      - chromadb_local:/app/data/chromadb
+    networks:
+      - timeseries-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 60s
+      timeout: 30s
+      retries: 5
+      start_period: 40s
+
+    # GPU 지원
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    # 메모리 최적화 설정 (OOM 방지)
+    mem_limit: 16g  # 최대 메모리 사용량 제한 (10g → 16g)
+    memswap_limit: 20g  # 스왑 포함 최대 메모리 (12g → 20g)
+    shm_size: '4gb'  # 공유 메모리 크기 (2gb → 4gb, PyTorch DataLoader용)
+
+  # ===== Frontend (Streamlit) =====
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: timeseries-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - BACKEND_URL=http://backend:8000
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+    networks:
+      - timeseries-network
+    restart: unless-stopped
+
+  # ===== ChromaDB (벡터 데이터베이스) =====
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: timeseries-chromadb
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - ALLOW_RESET=TRUE
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+    networks:
+      - timeseries-network
+    restart: unless-stopped
+    # Health check 제거: ChromaDB 이미지에는 curl/wget이 없고,
+    # backend에서 직접 연결 상태를 확인하므로 불필요
+
+# ===== Volumes =====
+volumes:
+  chroma_data:
+    driver: local
+  moment_weights:
+    driver: local
+  finetuned_models:
+    driver: local
+  chromadb_local:
+    driver: local
+
+# ===== Networks =====
+networks:
+  timeseries-network:
+    driver: bridge
+    name: timeseries-network

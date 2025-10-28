@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== Helper Functions =====
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // ===== Users Collection =====
+    match /users/{userId} {
+      allow read: if isAuthenticated() && isOwner(userId);
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && isOwner(userId);
+    }
+
+    // ===== Datasets Collection =====
+    match /datasets/{datasetId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // ===== Analysis Sessions Collection =====
+    match /analysis_sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // ===== Preprocessing Scenarios Collection =====
+    match /preprocessing_scenarios/{scenarioId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // ===== Fine-tuned Models Collection =====
+    match /finetuned_models/{modelId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // ===== Training Jobs Collection =====
+    match /training_jobs/{jobId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // ===== Inference Results Collection =====
+    match /inference_results/{resultId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // ===== Agent Recommendations Collection =====
+    match /agent_recommendations/{recommendationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+
+    // ===== Insights Collection =====
+    match /insights/{insightId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() &&
+        resource.data.user_id == request.auth.uid;
+    }
+  }
+}
